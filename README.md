@@ -1,6 +1,6 @@
 # Attitude
 
-[demo.webm](LIEN)
+[demo.webm](https://github.com/user-attachments/assets/54a7d519-1924-42a5-9d52-567fd134a13f)
 
 Orientation 3D d'une STM32F3 Discovery sous Zephyr, affichée en direct dans le navigateur.
 
