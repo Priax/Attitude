@@ -45,19 +45,15 @@ quat fusion_step(quat q, vec3 gyro, vec3 accel, float dt)
     return gyro_integrate(q, omega_prime, dt);
 }
 
-/*
-Orientation de départ tirée de l'accéléro (carte immobile), cap à 0
-roulis  φ = atan2(-a.y, -a.z)
-tangage θ = atan2(a.x, √(a.y² + a.z²))
-q =
-  (cos(θ/2)·cos(φ/2), cos(θ/2)·sin(φ/2), sin(θ/2)·cos(φ/2), -sin(θ/2)·sin(φ/2))
-Si |a| ≈ 0, q reste (1, 0, 0, 0).
-*/
-void fusion_init(fusion_state *s, vec3 accel)
+// carte immobile car l'accéléro donne l'inclinaison et le magnéto le cap
+void fusion_init(fusion_state *s, vec3 accel, vec3 mag)
 {
+    float norm_accel = vec_norm(accel);
+    float norm_mag = vec_norm(mag);
+
     s->q = quat_set(1.0f, 0.0f, 0.0f, 0.0f);
     s->bias = vec_set(0.0f, 0.0f, 0.0f);
-    if (vec_norm(accel) < 1e-6f)
+    if (norm_accel < 1e-6f)
         return;
 
     float roll = atan2f(-accel.y, -accel.z);
@@ -68,27 +64,45 @@ void fusion_init(fusion_state *s, vec3 accel)
     float sp = sinf(pitch / 2);
 
     s->q = quat_set(cp * cr, cp * sr, sp * cr, -sp * sr);
+
+    if (norm_mag >= 1e-6f) {
+        vec3 m_n = vec_scale(mag, 1.0f / norm_mag);
+        vec3 h = vec_rotate(s->q, m_n);
+        float cap = atan2f(-h.y, h.x);
+        // le cap tourne autour de la verticale du monde donc à gauche
+        s->q =
+            quat_mul(quat_set(cosf(cap / 2), 0.0f, 0.0f, sinf(cap / 2)), s->q);
+    }
 }
 
-/*
-Mahony avec terme intégral (si |a| ≈ 0: gyro + bias, sans correction)
-a_n  = a / |a|
-haut = q* ⊗ (0, 0, -1) ⊗ q     (le « haut » NED vu depuis la carte)
-e    = a_n × haut              (erreur d'orientation)
-ω'   = ω + Kp · e + bias
-bias = bias + Ki · e · dt      (biais du gyro)
-q    = gyro_integrate(q, ω', dt)
-*/
-void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, float dt)
+// filtre de Mahony avec terme intégral (référence dans fusion.h)
+void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, vec3 mag, float dt)
 {
     float norm_accel = vec_norm(accel);
+    float norm_mag = vec_norm(mag);
+
+    // sans accéléro on ne corrige rien mais le biais appris reste valable
     if (norm_accel < 1e-6f) {
         s->q = gyro_integrate(s->q, vec_add(gyro, s->bias), dt);
         return;
     }
+
     vec3 a_n = vec_scale(accel, 1.0f / norm_accel);
     vec3 haut = vec_rotate(quat_conj(s->q), (vec3){0.0f, 0.0f, -1.0f});
     vec3 e = vec_cross(a_n, haut);
+
+    if (norm_mag >= 1e-6f) {
+        vec3 m_n = vec_scale(mag, 1.0f / norm_mag);
+        vec3 h = vec_rotate(s->q, m_n);
+        // on garde la plongée du champ et on ramène l'horizontale vers le nord
+        vec3 b = vec_set(sqrtf(h.x * h.x + h.y * h.y), 0.0f, h.z);
+        vec3 w = vec_rotate(quat_conj(s->q), b);
+        vec3 e_mag = vec_cross(m_n, w);
+        // le magnéto ne corrige que le cap sinon il fait bouger le roulis
+        e_mag = vec_scale(haut, vec_dot(e_mag, haut));
+        e = vec_add(e, e_mag);
+    }
+
     vec3 omega_prime = vec_add(vec_add(gyro, vec_scale(e, FUSION_KP)), s->bias);
     s->bias = vec_add(s->bias, vec_scale(vec_scale(e, FUSION_KI), dt));
     s->q = gyro_integrate(s->q, omega_prime, dt);

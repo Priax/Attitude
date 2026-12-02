@@ -23,9 +23,9 @@ typedef struct fusion_state_s {
     vec3 bias;
 } fusion_state;
 
-void fusion_init(fusion_state *s, vec3 accel);
+void fusion_init(fusion_state *s, vec3 accel, vec3 mag);
 
-void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, float dt);
+void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, vec3 mag, float dt);
 
 __attribute__((warn_unused_result)) quat gyro_integrate(quat q, vec3 omega,
                                                         float dt);

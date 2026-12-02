@@ -39,6 +39,8 @@ __attribute__((warn_unused_result)) vec3 vec_scale(vec3 v, float k);
 
 __attribute__((warn_unused_result)) vec3 vec_add(vec3 a, vec3 b);
 
+__attribute__((warn_unused_result)) float vec_dot(vec3 a, vec3 b);
+
 __attribute__((warn_unused_result)) vec3 vec_cross(vec3 v1, vec3 v2);
 
 __attribute__((warn_unused_result)) vec3 vec_rotate(quat q, vec3 v);

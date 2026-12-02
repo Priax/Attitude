@@ -34,7 +34,6 @@ quat quat_add(quat a, quat b)
     return (quat){a.w + b.w, a.x + b.x, a.y + b.y, a.z + b.z};
 }
 
-// q* = (w, -x, -y, -z)
 quat quat_conj(quat q)
 {
     return quat_set(q.w, -q.x, -q.y, -q.z);
@@ -63,14 +62,18 @@ vec3 vec_add(vec3 a, vec3 b)
     return (vec3){a.x + b.x, a.y + b.y, a.z + b.z};
 }
 
+float vec_dot(vec3 a, vec3 b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
 vec3 vec_cross(vec3 a, vec3 b)
 {
     return vec_set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
                    a.x * b.y - a.y * b.x);
 }
 
-// Exprime dans le monde (NED) un vecteur mesuré dans le repère de la carte.
-// v_NED = q ⊗ (0, v) ⊗ q*
+// passe un vecteur du repère de la carte au repère monde (NED)
 vec3 vec_rotate(quat q, vec3 v)
 {
     quat p = quat_set(0.0f, v.x, v.y, v.z);
