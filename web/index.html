@@ -1,160 +1,198 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-<meta charset="utf-8">
-<title>Attitude</title>
-<style>
-  body { margin: 0; background: #15171c; color: #ddd; font: 14px monospace; overflow: hidden; }
-  #barre { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; }
-  button { font: inherit; padding: 6px 12px; cursor: pointer; }
-  #angles { position: absolute; bottom: 12px; left: 12px; white-space: pre; line-height: 1.5; }
-</style>
-<script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
-</script>
-</head>
-<body>
-<div id="barre">
-  <button id="connecter">Connecter la carte</button>
-  <button id="recentrer" disabled>Recentrer le cap</button>
-  <span id="etat"></span>
-</div>
-<div id="angles"></div>
+  <head>
+    <meta charset="utf-8" />
+    <title>Attitude</title>
+    <style>
+      body {
+        margin: 0;
+        background: #15171c;
+        color: #ddd;
+        font: 14px monospace;
+        overflow: hidden;
+      }
+      #barre {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      #angles {
+        position: absolute;
+        bottom: 12px;
+        left: 12px;
+        white-space: pre;
+        line-height: 1.5;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="barre">
+      <button id="connecter">Connecter la carte</button>
+      <button id="recentrer" disabled>Recentrer le cap</button>
+      <span id="etat"></span>
+    </div>
+    <div id="angles"></div>
 
-<script type="module">
-import * as THREE from 'three';
+    <script type="module">
+      import * as THREE from "three";
 
-const etat = document.getElementById('etat');
-const angles = document.getElementById('angles');
-const boutonConnecter = document.getElementById('connecter');
-const boutonRecentrer = document.getElementById('recentrer');
+      const etat = document.getElementById("etat");
+      const angles = document.getElementById("angles");
+      const boutonConnecter = document.getElementById("connecter");
+      const boutonRecentrer = document.getElementById("recentrer");
 
-// repère three.js: x vers l'est, y vers le haut, z vers le sud
-// donc un vecteur NED (n, e, d) devient (e, -d, -n)
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 10);
-camera.position.set(0, 0.13, 0.2);
-camera.lookAt(0, 0, 0);
+      // repère three.js: x vers l'est, y vers le haut, z vers le sud
+      // donc un vecteur NED (n, e, d) devient (e, -d, -n)
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        innerWidth / innerHeight,
+        0.01,
+        10,
+      );
+      camera.position.set(0, 0.13, 0.2);
+      camera.lookAt(0, 0, 0);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(devicePixelRatio);
-renderer.shadowMap.enabled = true;
-document.body.appendChild(renderer.domElement);
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(devicePixelRatio);
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+      addEventListener("resize", () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 2));
-const soleil = new THREE.DirectionalLight(0xffffff, 1.5);
-soleil.position.set(0, 0.5, 0);  // lumière d'en haut pour une ombre juste sous la carte
-soleil.castShadow = true;
-soleil.shadow.camera.left = soleil.shadow.camera.bottom = -0.15;
-soleil.shadow.camera.right = soleil.shadow.camera.top = 0.15;
-soleil.shadow.mapSize.set(1024, 1024);
-// par défaut l'ombre ne commence qu'à 0.5 m de la lampe et la carte est juste à cette distance
-soleil.shadow.camera.near = 0.1;
-soleil.shadow.camera.far = 2;
-scene.add(soleil);
-const sol = new THREE.GridHelper(0.4, 16, 0x555555, 0x2a2a2a);
-sol.position.y = -0.065;  // assez bas pour que la carte penchée ne le traverse pas
-// l'ombre sur le sol montre si la carte est à plat
-const ombre = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.ShadowMaterial({ opacity: 0.5 }));
-ombre.rotation.x = -Math.PI / 2;
-ombre.position.y = -0.0649;
-ombre.receiveShadow = true;
-scene.add(ombre);
-scene.add(sol);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 2));
+      const soleil = new THREE.DirectionalLight(0xffffff, 1.5);
+      soleil.position.set(0, 0.5, 0);
+      soleil.castShadow = true;
+      soleil.shadow.camera.left = soleil.shadow.camera.bottom = -0.15;
+      soleil.shadow.camera.right = soleil.shadow.camera.top = 0.15;
+      soleil.shadow.mapSize.set(1024, 1024);
+      soleil.shadow.camera.near = 0.1;
+      soleil.shadow.camera.far = 2;
+      scene.add(soleil);
+      const sol = new THREE.GridHelper(0.4, 16, 0x555555, 0x2a2a2a);
+      sol.position.y = -0.065;
+      const ombre = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.4, 0.4),
+        new THREE.ShadowMaterial({ opacity: 0.5 }),
+      );
+      ombre.rotation.x = -Math.PI / 2;
+      ombre.position.y = -0.0649;
+      ombre.receiveShadow = true;
+      scene.add(ombre);
+      scene.add(sol);
 
-// la carte à l'échelle en mètres avec l'USB vers l'avant (-z) et les composants en haut
-// la droite de la carte (+x) se voit USB devant soi donc la LED est à gauche
-const carte = new THREE.Group();
-const boite = (l, h, p, couleur, x, y, z) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), new THREE.MeshStandardMaterial({ color: couleur }));
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  carte.add(m);
-};
-boite(0.066, 0.0016, 0.098, 0x1f4fbf, 0, 0, 0);               // circuit
-boite(0.014, 0.0016, 0.014, 0x111111, 0, 0.0016, 0.005);       // microcontrôleur
-boite(0.008, 0.004, 0.009, 0xc0c0c0, 0, 0.0028, -0.046);       // USB ST-LINK
-boite(0.008, 0.004, 0.009, 0xc0c0c0, 0.024, 0.0028, -0.046);   // USB USER
-boite(0.004, 0.009, 0.090, 0x222222, -0.029, 0.005, 0);        // broches gauche
-boite(0.004, 0.009, 0.090, 0x222222, 0.029, 0.005, 0);         // broches droite
-boite(0.003, 0.002, 0.003, 0xff3030, -0.015, 0.0018, -0.044);  // LED rouge
-scene.add(carte);
+      const carte = new THREE.Group();
+      const boite = (l, h, p, couleur, x, y, z) => {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(l, h, p),
+          new THREE.MeshStandardMaterial({ color: couleur }),
+        );
+        m.position.set(x, y, z);
+        m.castShadow = true;
+        carte.add(m);
+      };
+      boite(0.066, 0.0016, 0.098, 0x1f4fbf, 0, 0, 0); // circuit
+      boite(0.014, 0.0016, 0.014, 0x111111, 0, 0.0016, 0.005); // microcontrôleur
+      boite(0.008, 0.004, 0.009, 0xc0c0c0, 0, 0.0028, -0.046); // USB ST-LINK
+      boite(0.008, 0.004, 0.009, 0xc0c0c0, 0.024, 0.0028, -0.046); // USB USER
+      boite(0.004, 0.009, 0.09, 0x222222, -0.029, 0.005, 0); // broches gauche
+      boite(0.004, 0.009, 0.09, 0x222222, 0.029, 0.005, 0); // broches droite
+      boite(0.003, 0.002, 0.003, 0xff3030, -0.015, 0.0018, -0.044); // LED rouge
+      scene.add(carte);
 
-// q de la carte (FRD vers NED) avec w en premier
-let cible = new THREE.Quaternion();
-let decalage = new THREE.Quaternion();
-let dernier = null;
+      // q de la carte (FRD vers NED) avec w en premier
+      let cible = new THREE.Quaternion();
+      let decalage = new THREE.Quaternion();
+      let dernier = null;
 
-const deg = r => (r * 180 / Math.PI).toFixed(1).padStart(7);
+      const deg = (r) => ((r * 180) / Math.PI).toFixed(1).padStart(7);
 
-function traiter(ligne) {
-  if (!ligne.startsWith('q ')) return;
-  const v = ligne.slice(2).trim().split(/\s+/).map(Number);
-  if (v.length < 4 || v.some(n => !Number.isFinite(n))) return;
-  const [w, x, y, z] = v;
-  const premier = dernier === null;
-  dernier = { w, x, y, z, dt: v[4] };
-  // à la connexion la carte regarde l'écran quelle que soit sa direction réelle
-  if (premier) recentrer();
-  cible = decalage.clone().multiply(new THREE.Quaternion(y, -z, -x, w));
+      function traiter(ligne) {
+        if (!ligne.startsWith("q ")) return;
+        const v = ligne.slice(2).trim().split(/\s+/).map(Number);
+        if (v.length < 4 || v.some((n) => !Number.isFinite(n))) return;
+        const [w, x, y, z] = v;
+        const premier = dernier === null;
+        dernier = { w, x, y, z, dt: v[4] };
+        if (premier) recentrer();
+        cible = decalage.clone().multiply(new THREE.Quaternion(y, -z, -x, w));
 
-  // angles d'Euler en NED pour l'affichage
-  const roulis = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
-  const tangage = Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x))));
-  const cap = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
-  const freq = v[4] > 0 ? (1 / v[4]).toFixed(0) + ' Hz' : '';
-  angles.textContent =
-    `roulis  ${deg(roulis)}°\ntangage ${deg(tangage)}°\ncap     ${deg(cap)}°  (magnétique)\nfiltre  ${freq}`;
-}
+        // angles d'Euler en NED pour l'affichage
+        const roulis = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
+        const tangage = Math.asin(
+          Math.max(-1, Math.min(1, 2 * (w * y - z * x))),
+        );
+        const cap = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+        const freq = v[4] > 0 ? (1 / v[4]).toFixed(0) + " Hz" : "";
+        angles.textContent = `roulis  ${deg(roulis)}°\ntangage ${deg(tangage)}°\ncap     ${deg(cap)}°  (magnétique)\nfiltre  ${freq}`;
+      }
 
-// le cap actuel devient « vers l'écran »
-function recentrer() {
-  if (!dernier) return;
-  const { w, x, y, z } = dernier;
-  const cap = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
-  decalage = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cap);
-}
-boutonRecentrer.onclick = recentrer;
+      function recentrer() {
+        if (!dernier) return;
+        const { w, x, y, z } = dernier;
+        const cap = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+        decalage = new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          cap,
+        );
+      }
+      boutonRecentrer.onclick = recentrer;
 
-boutonConnecter.onclick = async () => {
-  if (!('serial' in navigator)) {
-    etat.textContent = 'Web Serial absent: ouvrir la page dans Chrome ou Chromium';
-    return;
-  }
-  try {
-    const port = await navigator.serial.requestPort();
-    await port.open({ baudRate: 115200 });
-    dernier = null;
-    etat.textContent = 'connectée';
-    boutonConnecter.disabled = true;
-    boutonRecentrer.disabled = false;
-    const lecteur = port.readable.pipeThrough(new TextDecoderStream()).getReader();
-    let reste = '';
-    for (;;) {
-      const { value, done } = await lecteur.read();
-      if (done) break;
-      const lignes = (reste + value).split('\n');
-      reste = lignes.pop();
-      lignes.forEach(l => traiter(l.trim()));
-    }
-  } catch (e) {
-    etat.textContent = 'erreur: ' + e.message;
-  }
-  boutonConnecter.disabled = false;
-  boutonRecentrer.disabled = true;
-};
+      boutonConnecter.onclick = async () => {
+        if (!("serial" in navigator)) {
+          etat.textContent =
+            "Web Serial absent: ouvrir la page dans Chrome ou Chromium";
+          return;
+        }
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200 });
+          dernier = null;
+          etat.textContent = "connectée";
+          boutonConnecter.disabled = true;
+          boutonRecentrer.disabled = false;
+          const lecteur = port.readable
+            .pipeThrough(new TextDecoderStream())
+            .getReader();
+          let reste = "";
+          for (;;) {
+            const { value, done } = await lecteur.read();
+            if (done) break;
+            const lignes = (reste + value).split("\n");
+            reste = lignes.pop();
+            lignes.forEach((l) => traiter(l.trim()));
+          }
+        } catch (e) {
+          etat.textContent = "erreur: " + e.message;
+        }
+        boutonConnecter.disabled = false;
+        boutonRecentrer.disabled = true;
+      };
 
-// on glisse vers la dernière mesure pour lisser les 10 lignes par seconde
-renderer.setAnimationLoop(() => {
-  carte.quaternion.slerp(cible, 0.25);
-  renderer.render(scene, camera);
-});
-</script>
-</body>
+      renderer.setAnimationLoop(() => {
+        carte.quaternion.slerp(cible, 0.25);
+        renderer.render(scene, camera);
+      });
+    </script>
+  </body>
 </html>
