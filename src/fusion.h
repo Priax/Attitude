@@ -16,6 +16,16 @@ dessous de la carte, à vérifier sur la carte*/
  * Special Orthogonal Group */
 
 #define FUSION_KP 1.0f
+#define FUSION_KI 0.1f
+
+typedef struct fusion_state_s {
+    quat q;
+    vec3 bias;
+} fusion_state;
+
+void fusion_init(fusion_state *s, vec3 accel);
+
+void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, float dt);
 
 __attribute__((warn_unused_result)) quat gyro_integrate(quat q, vec3 omega,
                                                         float dt);
