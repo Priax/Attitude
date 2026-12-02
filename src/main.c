@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2021 Jonathan Hahn
- * Copyright (c) 2026 Priax
  *
  * SPDX-License-Identifier: Apache-2.0
  */
