@@ -4,14 +4,14 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  */
-#include "quat.h"
+#include "fusion.h"
 #include <stdio.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/kernel.h>
 
 #define SAMPLING_INTERVAL_MS 10
-#define DISPLAY_INTERVAL_MS 100
+#define DISPLAY_INTERVAL_MS 10
 
 /*
 Gyroscope     DEVICE_DT_GET_ONE(st_i3g4250d)  SENSOR_CHAN_GYRO_XYZ
@@ -29,6 +29,16 @@ static int set_sampling_frequency(const struct device *sensor,
 
     return sensor_attr_set(sensor, chan, SENSOR_ATTR_SAMPLING_FREQUENCY,
                            &setting);
+}
+
+static vec3 accel_to_frd(vec3 a)
+{
+    return vec_set(a.y, a.x, -a.z);
+}
+
+static vec3 gyro_to_frd(vec3 g)
+{
+    return vec_set(-g.y, g.x, g.z);
 }
 
 static vec3 read_vec3(const struct device *sensor, enum sensor_channel chan)
@@ -60,6 +70,8 @@ int main(void)
     const struct device *const accel = DEVICE_DT_GET(DT_ALIAS(accel0));
     const struct device *const mag = DEVICE_DT_GET(DT_ALIAS(magn0));
 
+    fusion_state s;
+
     if (!device_is_ready(gyro)) {
         printf("Gyro sensor %s is not ready\n", gyro->name);
         return 0;
@@ -89,17 +101,33 @@ int main(void)
         printf("Magn cannot accept %f Hz\n", sampling_frequency);
     }
 
+    int n = 0;
+    vec3 a0 = accel_to_frd(read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ));
+    fusion_init(&s, a0, (vec3){0});
+    uint32_t avant = k_cycle_get_32();
     printf("Start polling with an interval of %d ms\n", DISPLAY_INTERVAL_MS);
     while (true) {
-        vec3 g = read_vec3(gyro, SENSOR_CHAN_GYRO_XYZ);
-        vec3 a = read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ);
-        vec3 m = read_vec3(mag, SENSOR_CHAN_MAGN_XYZ);
+        vec3 g = gyro_to_frd(read_vec3(gyro, SENSOR_CHAN_GYRO_XYZ));
+        vec3 a = accel_to_frd(read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ));
+        // vec3 m = read_vec3(mag, SENSOR_CHAN_MAGN_XYZ);
 
-        printf("%u ms: gyro x %f , y %f , z %f\naccel x %f , y %f , z %f\nmagn "
-               "x %f , y %f , z %f\n",
-               k_uptime_get_32(), (double)g.x, (double)g.y, (double)g.z,
-               (double)a.x, (double)a.y, (double)a.z, (double)m.x, (double)m.y,
-               (double)m.z);
+        uint32_t maintenant = k_cycle_get_32();
+        float dt = (float)(maintenant - avant) / sys_clock_hw_cycles_per_sec();
+        avant = maintenant;
+        fusion_update(&s, g, a, (vec3){0}, dt);
+
+        // printf("%u ms: gyro x %f , y %f , z %f\naccel x %f , y %f , z "
+        //        "%f\nmagn "
+        //        "x %f , y %f , z %f\n",
+        //        k_uptime_get_32(), (double)g.x, (double)g.y, (double)g.z,
+        //        (double)a.x, (double)a.y, (double)a.z, (double)m.x,
+        //        (double)m.y, (double)m.z);
+
+        if (n++ % 10 == 0) {
+            printf("q %f %f %f %f %f\n", (double)s.q.w, (double)s.q.x,
+                   (double)s.q.y, (double)s.q.z, (double)dt);
+        }
+
         /* Wait some time before printing the next value */
         k_sleep(K_MSEC(DISPLAY_INTERVAL_MS));
     }
