@@ -32,7 +32,7 @@ ZTEST(fusion, test_rotation_90_z)
     float dt = 0.01f;
 
     for (int i = 0; i < 100; i++) {
-        q = fusion_step(q, omega, dt);
+        q = gyro_integrate(q, omega, dt);
     }
 
     // compare q avec (cosf(45°), 0, 0, sinf(45°))
@@ -48,7 +48,7 @@ ZTEST(fusion, test_gyro_immobile)
     float dt = 0.01f;
 
     for (int i = 0; i < 100; i++) {
-        q = fusion_step(q, omega, dt);
+        q = gyro_integrate(q, omega, dt);
     }
 
     zassert_equal(compare_quat(q, quat_set(1.0f, 0.0f, 0.0f, 0.0f)), 0,
@@ -65,13 +65,77 @@ ZTEST(fusion, test_sens_tangage)
     float dt = 0.01f;
 
     for (int i = 0; i < 100; i++) {
-        q = fusion_step(q, omega, dt);
+        q = gyro_integrate(q, omega, dt);
     }
 
     vec3 avant = vec_rotate(q, vec_set(1.0f, 0.0f, 0.0f));
     zassert_within(avant.x, 0.0f, 1e-4f, "x = %f", (double)avant.x);
     zassert_within(avant.y, 0.0f, 1e-4f, "y = %f", (double)avant.y);
     zassert_within(avant.z, -1.0f, 1e-4f, "z = %f", (double)avant.z);
+}
+
+// Roulis en degrés (rotation autour de x)
+// formule classique des angles d'Euler.
+static float roll_deg(quat q)
+{
+    return atan2f(2.0f * (q.w * q.x + q.y * q.z),
+                  1.0f - 2.0f * (q.x * q.x + q.y * q.y)) /
+           DEG_TO_RAD;
+}
+
+// Carte immobile, inclinée de 30° en roulis.
+// Le filtre part de 0° et doit retrouver l'inclinaison grâce à l'accéléro.
+ZTEST(fusion, test_accel_convergence)
+{
+    quat q_vrai = quat_set(cosf(15.0f * DEG_TO_RAD), sinf(15.0f * DEG_TO_RAD),
+                           0.0f, 0.0f);
+    vec3 accel = vec_scale(
+        vec_rotate(quat_conj(q_vrai), vec_set(0.0f, 0.0f, -1.0f)), 9.81f);
+    vec3 gyro = vec_set(0.0f, 0.0f, 0.0f);
+    quat q = quat_set(1.0f, 0.0f, 0.0f, 0.0f);
+    float dt = 0.01f;
+
+    for (int i = 0; i < 1000; i++) {
+        q = fusion_step(q, gyro, accel, dt);
+    }
+
+    zassert_within(roll_deg(q), 30.0f, 0.5f, "roulis = %f",
+                   (double)roll_deg(q));
+}
+
+// Carte à plat et immobile, mais le gyro a un biais de 0,01 rad/s.
+ZTEST(fusion, test_accel_biais_gyro)
+{
+    vec3 accel = vec_set(0.0f, 0.0f, -9.81f);
+    vec3 gyro = vec_set(0.01f, 0.0f, 0.0f);
+    quat q = quat_set(1.0f, 0.0f, 0.0f, 0.0f);
+    float dt = 0.01f;
+
+    for (int i = 0; i < 6000; i++) {
+        q = fusion_step(q, gyro, accel, dt);
+    }
+
+    zassert_within(roll_deg(q), 0.0f, 1.0f, "roulis = %f", (double)roll_deg(q));
+}
+
+// Accéléro à zéro (chute libre)
+ZTEST(fusion, test_accel_nul)
+{
+    vec3 accel = vec_set(0.0f, 0.0f, 0.0f);
+    vec3 gyro = vec_set(0.0f, 0.0f, PI_F / 2);
+    quat q = quat_set(1.0f, 0.0f, 0.0f, 0.0f);
+    quat q_gyro = q;
+    float dt = 0.01f;
+
+    for (int i = 0; i < 100; i++) {
+        q = fusion_step(q, gyro, accel, dt);
+        q_gyro = gyro_integrate(q_gyro, gyro, dt);
+    }
+
+    zassert_false(isnan(q.w) || isnan(q.x) || isnan(q.y) || isnan(q.z),
+                  "q contient un NaN");
+    zassert_equal(compare_quat(q, q_gyro), 0, "q = (%f, %f, %f, %f)",
+                  (double)q.w, (double)q.x, (double)q.y, (double)q.z);
 }
 
 ZTEST_SUITE(fusion, NULL, NULL, NULL, NULL, NULL);
