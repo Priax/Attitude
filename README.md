@@ -1,0 +1,42 @@
+# Attitude
+
+[demo.webm](LIEN)
+
+Orientation 3D d'une STM32F3 Discovery sous Zephyr, affichée en direct dans le navigateur.
+
+La carte fusionne le gyroscope (I3G4250D), l'accéléromètre et le magnétomètre (LSM303AGR) avec un
+filtre complémentaire de Mahony à 90 Hz. Elle envoie le quaternion par le port série du ST-LINK, et la
+page web le lit par Web Serial pour faire tourner un modèle 3D de la carte.
+
+## Prérequis
+
+- Une STM32F3 Discovery révision E et un câble USB sur le connecteur ST-LINK.
+- Zephyr avec la correction du pilote du gyroscope ([#128105](https://github.com/zephyrproject-rtos/zephyr/pull/128105)), son SDK, OpenOCD.
+- Un navigateur avec Web Serial (testé sous Firefox, fonctionne aussi sous Chromium).
+
+## Compiler et flasher
+
+```
+west build -b stm32f3_disco@E -d build/disco .
+west flash -d build/disco --runner openocd
+```
+
+## Lancer la démo
+
+Ouvrir `web/index.html`, cliquer sur « Connecter la carte » et choisir le port du ST-LINK.
+Le cap est recentré à la connexion; « Recentrer le cap » le remet à zéro.
+
+## Tests
+
+Le filtre est testé sans la carte, sur PC et sur un Cortex-M émulé:
+
+```
+west twister -T tests/fusion -p native_sim/native/64 -p qemu_cortex_m3 -O build/twister-out
+```
+
+## Organisation
+
+- `src/fusion.c`: filtre de Mahony, `src/quat.c`: API de quaternions et vecteurs
+- `src/main.c`: lecture des capteurs, changement d'axes vers le repère de la carte, envoi sur le port série
+- `web/index.html`: page 3D (three.js)
+- `tests/fusion/`: tests ztest du filtre
