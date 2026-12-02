@@ -12,6 +12,7 @@
 
 #define SAMPLING_INTERVAL_MS 10
 #define DISPLAY_INTERVAL_MS 10
+static const vec3 MAG_OFFSET = {0.279f, -0.379f, -0.113f};
 
 /*
 Gyroscope     DEVICE_DT_GET_ONE(st_i3g4250d)  SENSOR_CHAN_GYRO_XYZ
@@ -33,15 +34,22 @@ static int set_sampling_frequency(const struct device *sensor,
 
 static vec3 accel_to_frd(vec3 a)
 {
-    return vec_set(a.y, a.x, -a.z);
+    return vec_set(a.y, -a.x, -a.z);
 }
 
 static vec3 gyro_to_frd(vec3 g)
 {
-    return vec_set(-g.y, g.x, g.z);
+    return vec_set(g.y, g.x, -g.z);
 }
 
-static vec3 read_vec3(const struct device *sensor, enum sensor_channel chan)
+static vec3 magn_to_frd(vec3 m)
+{
+    m = vec_add(m, vec_scale(MAG_OFFSET, -1));
+    return vec_set(m.y, -m.x, -m.z);
+}
+
+static int read_vec3(const struct device *sensor, enum sensor_channel chan,
+                     vec3 *out)
 {
 
     struct sensor_value v[3];
@@ -49,18 +57,21 @@ static vec3 read_vec3(const struct device *sensor, enum sensor_channel chan)
     int rc = sensor_sample_fetch(sensor);
 
     if (rc != 0) {
-        printf("ERROR: Failed fetching sensor values: %d.\n", rc);
-        return (vec3){0};
+        printf("ERROR: Failed fetching sensor %s values: %d.\n", sensor->name,
+               rc);
+        return rc;
     }
 
     rc = sensor_channel_get(sensor, chan, v);
 
     if (rc != 0) {
-        printf("ERROR: Failed getting sensor values: %d\n", rc);
-        return (vec3){0};
+        printf("ERROR: Failed getting sensor %s values: %d\n", sensor->name,
+               rc);
+        return rc;
     }
-    return vec_set(sensor_value_to_float(&v[0]), sensor_value_to_float(&v[1]),
+    *out = vec_set(sensor_value_to_float(&v[0]), sensor_value_to_float(&v[1]),
                    sensor_value_to_float(&v[2]));
+    return rc;
 }
 
 int main(void)
@@ -102,31 +113,42 @@ int main(void)
     }
 
     int n = 0;
-    vec3 a0 = accel_to_frd(read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ));
-    fusion_init(&s, a0, (vec3){0});
+    vec3 a0 = {0};
+    if (read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ, &a0) == 0) {
+        a0 = accel_to_frd(a0);
+    }
+    vec3 m0 = {0};
+    if (read_vec3(mag, SENSOR_CHAN_MAGN_XYZ, &m0) == 0) {
+        m0 = magn_to_frd(m0);
+    }
+
+    fusion_init(&s, a0, m0);
     uint32_t avant = k_cycle_get_32();
     printf("Start polling with an interval of %d ms\n", DISPLAY_INTERVAL_MS);
     while (true) {
-        vec3 g = gyro_to_frd(read_vec3(gyro, SENSOR_CHAN_GYRO_XYZ));
-        vec3 a = accel_to_frd(read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ));
-        // vec3 m = read_vec3(mag, SENSOR_CHAN_MAGN_XYZ);
+        vec3 g = {0};
+        if (read_vec3(gyro, SENSOR_CHAN_GYRO_XYZ, &g) == 0) {
+            g = gyro_to_frd(g);
+        }
+        vec3 a = {0};
+        if (read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ, &a) == 0) {
+            a = accel_to_frd(a);
+        }
+        vec3 m = {0};
+        if (read_vec3(mag, SENSOR_CHAN_MAGN_XYZ, &m) == 0) {
+            m = magn_to_frd(m);
+        }
 
         uint32_t maintenant = k_cycle_get_32();
         float dt = (float)(maintenant - avant) / sys_clock_hw_cycles_per_sec();
         avant = maintenant;
-        fusion_update(&s, g, a, (vec3){0}, dt);
+        fusion_update(&s, g, a, m, dt);
 
-        // printf("%u ms: gyro x %f , y %f , z %f\naccel x %f , y %f , z "
-        //        "%f\nmagn "
-        //        "x %f , y %f , z %f\n",
-        //        k_uptime_get_32(), (double)g.x, (double)g.y, (double)g.z,
-        //        (double)a.x, (double)a.y, (double)a.z, (double)m.x,
-        //        (double)m.y, (double)m.z);
-
-        if (n++ % 10 == 0) {
+        if (n % 3 == 0) {
             printf("q %f %f %f %f %f\n", (double)s.q.w, (double)s.q.x,
                    (double)s.q.y, (double)s.q.z, (double)dt);
         }
+        n++;
 
         /* Wait some time before printing the next value */
         k_sleep(K_MSEC(DISPLAY_INTERVAL_MS));
