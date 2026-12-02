@@ -1,0 +1,8 @@
+tests:
+  attitude.fusion:
+    platform_allow:
+      - native_sim/native/64
+      - qemu_cortex_m3
+      - stm32f3_disco@E
+    integration_platforms:
+      - native_sim/native/64
