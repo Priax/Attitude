@@ -142,10 +142,13 @@ int main(void)
         float dt = (float)(maintenant - avant) / sys_clock_hw_cycles_per_sec();
         avant = maintenant;
         fusion_update(&s, g, a, m, dt);
+        // temps de calcul du filtre seul, en µs
+        uint32_t calcul = k_cycle_get_32() - maintenant;
+        uint32_t calcul_us = (uint32_t)k_cyc_to_us_floor64(calcul);
 
         if (n % 3 == 0) {
-            printf("q %f %f %f %f %f\n", (double)s.q.w, (double)s.q.x,
-                   (double)s.q.y, (double)s.q.z, (double)dt);
+            printf("q %f %f %f %f %f %u\n", (double)s.q.w, (double)s.q.x,
+                   (double)s.q.y, (double)s.q.z, (double)dt, calcul_us);
         }
         n++;
 
