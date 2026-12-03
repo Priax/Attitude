@@ -5,7 +5,7 @@
 Orientation 3D d'une STM32F3 Discovery sous Zephyr, affichée en direct dans le navigateur.
 
 La carte fusionne le gyroscope (I3G4250D), l'accéléromètre et le magnétomètre (LSM303AGR) avec un
-filtre complémentaire de Mahony à 90 Hz. Elle envoie le quaternion par le port série du ST-LINK, et la
+filtre complémentaire de Mahony à 100 Hz. Elle envoie le quaternion par le port série du ST-LINK, et la
 page web le lit par Web Serial pour faire tourner un modèle 3D de la carte.
 
 ## Prérequis
@@ -30,8 +30,8 @@ Le cap est recentré à la connexion; « Recentrer le cap » le remet à zéro.
 
 Sur la carte:
 
-- Boucle à 90,1 Hz (11,1 ms), gigue sous la microseconde; le filtre prend 26 µs par itération.
-- Cap de la carte immobile, loin de l'ordinateur: 0,5° de dérive en 10 minutes.
+- Boucle à 100,0 Hz (10 ms), 97 % des périodes à 10,0 ms et de rares écarts de 5 ms; le filtre prend 28 µs par itération.
+- Cap de la carte immobile, loin de l'ordinateur: 2,9° de dérive en 10 minutes, dont 2,6° dans les 20 premières secondes.
 
 ## Tests
 
