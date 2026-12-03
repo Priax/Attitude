@@ -318,4 +318,44 @@ ZTEST(fusion, test_mag_nul)
     zassert_within(yaw_deg(q), 90.0f, 0.5f, "cap = %f", (double)yaw_deg(q));
 }
 
+// secousse de 8 m/s^2 vers l'avant
+// sans le garde-fou le tangage partirait vers 39°
+ZTEST(fusion, test_secousse_ignoree)
+{
+    vec3 accel = vec_set(0.0f, 0.0f, -9.81f);
+    vec3 secousse = vec_set(8.0f, 0.0f, -9.81f);
+    vec3 gyro = vec_set(0.0f, 0.0f, 0.0f);
+    vec3 mag = vec_set(0.0f, 0.0f, 0.0f);
+    fusion_state s;
+    float dt = 0.01f;
+
+    fusion_init(&s, accel, mag);
+    for (int i = 0; i < 100; i++) {
+        fusion_update(&s, gyro, secousse, mag, dt);
+    }
+
+    zassert_within(pitch_deg(s.q), 0.0f, 0.1f, "tangage = %f",
+                   (double)pitch_deg(s.q));
+    zassert_within(roll_deg(s.q), 0.0f, 0.1f, "roulis = %f",
+                   (double)roll_deg(s.q));
+}
+
+// un biais de 0,2 rad/s dépasse la borne: le biais appris s'y arrête
+ZTEST(fusion, test_biais_borne)
+{
+    vec3 accel = vec_set(0.0f, 0.0f, -9.81f);
+    vec3 gyro = vec_set(0.2f, 0.0f, 0.0f);
+    vec3 mag = vec_set(0.0f, 0.0f, 0.0f);
+    fusion_state s;
+    float dt = 0.01f;
+
+    fusion_init(&s, accel, mag);
+    for (int i = 0; i < 6000; i++) {
+        fusion_update(&s, gyro, accel, mag, dt);
+    }
+
+    zassert_within(s.bias.x, -FUSION_BIAS_MAX, 1e-6f, "biais x = %f",
+                   (double)s.bias.x);
+}
+
 ZTEST_SUITE(fusion, NULL, NULL, NULL, NULL, NULL);

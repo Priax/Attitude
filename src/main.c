@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2021 Jonathan Hahn
+ * Copyright (c) 2026 Priax
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -10,8 +11,18 @@
 #include <zephyr/kernel.h>
 
 #define SAMPLING_INTERVAL_MS 10
-#define DISPLAY_INTERVAL_MS 10
-static const vec3 MAG_OFFSET = {0.279f, -0.379f, -0.113f};
+
+// calibration du magnétomètre dans les axes du capteur, en gauss:
+// tools/mesures.py calib donne ces deux valeurs
+static const vec3 MAG_OFFSET = {0.266f, -0.375f, -0.121f};
+// déformation du champ (soft iron)
+static const float MAG_SOFT[3][3] = {
+    {0.9525f, 0.0051f, -0.0019f},
+    {0.0051f, 0.9996f, -0.0168f},
+    {-0.0019f, -0.0168f, 1.0506f},
+};
+
+K_TIMER_DEFINE(cadence, NULL, NULL);
 
 /*
 Gyroscope     DEVICE_DT_GET_ONE(st_i3g4250d)  SENSOR_CHAN_GYRO_XYZ
@@ -44,6 +55,10 @@ static vec3 gyro_to_frd(vec3 g)
 static vec3 magn_to_frd(vec3 m)
 {
     m = vec_add(m, vec_scale(MAG_OFFSET, -1));
+    m = vec_set(
+        MAG_SOFT[0][0] * m.x + MAG_SOFT[0][1] * m.y + MAG_SOFT[0][2] * m.z,
+        MAG_SOFT[1][0] * m.x + MAG_SOFT[1][1] * m.y + MAG_SOFT[1][2] * m.z,
+        MAG_SOFT[2][0] * m.x + MAG_SOFT[2][1] * m.y + MAG_SOFT[2][2] * m.z);
     return vec_set(m.y, -m.x, -m.z);
 }
 
@@ -123,8 +138,11 @@ int main(void)
 
     fusion_init(&s, a0, m0);
     uint32_t avant = k_cycle_get_32();
-    printf("Start polling with an interval of %d ms\n", DISPLAY_INTERVAL_MS);
+    printf("Start polling with an interval of %d ms\n", SAMPLING_INTERVAL_MS);
+    k_timer_start(&cadence, K_MSEC(SAMPLING_INTERVAL_MS),
+                  K_MSEC(SAMPLING_INTERVAL_MS));
     while (true) {
+        k_timer_status_sync(&cadence);
         vec3 g = {0};
         if (read_vec3(gyro, SENSOR_CHAN_GYRO_XYZ, &g) == 0) {
             g = gyro_to_frd(g);
@@ -133,9 +151,10 @@ int main(void)
         if (read_vec3(accel, SENSOR_CHAN_ACCEL_XYZ, &a) == 0) {
             a = accel_to_frd(a);
         }
+        vec3 m_brut = {0};
         vec3 m = {0};
-        if (read_vec3(mag, SENSOR_CHAN_MAGN_XYZ, &m) == 0) {
-            m = magn_to_frd(m);
+        if (read_vec3(mag, SENSOR_CHAN_MAGN_XYZ, &m_brut) == 0) {
+            m = magn_to_frd(m_brut);
         }
 
         uint32_t maintenant = k_cycle_get_32();
@@ -149,11 +168,11 @@ int main(void)
         if (n % 3 == 0) {
             printf("q %f %f %f %f %f %u\n", (double)s.q.w, (double)s.q.x,
                    (double)s.q.y, (double)s.q.z, (double)dt, calcul_us);
+        } else if (n % 3 == 1) {
+            printf("m %f %f %f\n", (double)m_brut.x, (double)m_brut.y,
+                   (double)m_brut.z);
         }
         n++;
-
-        /* Wait some time before printing the next value */
-        k_sleep(K_MSEC(DISPLAY_INTERVAL_MS));
     }
     return 0;
 }

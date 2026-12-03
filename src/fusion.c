@@ -22,6 +22,7 @@ quat gyro_integrate(quat q, vec3 omega, float dt)
     q = quat_mul(q, dq);
     float norm_q = quat_norm(q);
     q = quat_scale(q, 1.0f / norm_q);
+
     return q;
 }
 
@@ -42,6 +43,7 @@ quat fusion_step(quat q, vec3 gyro, vec3 accel, float dt)
     vec3 haut = vec_rotate(quat_conj(q), (vec3){0.0f, 0.0f, -1.0f});
     vec3 e = vec_cross(a_n, haut);
     vec3 omega_prime = vec_add(gyro, vec_scale(e, FUSION_KP));
+
     return gyro_integrate(q, omega_prime, dt);
 }
 
@@ -75,13 +77,22 @@ void fusion_init(fusion_state *s, vec3 accel, vec3 mag)
     }
 }
 
+// anti-windup du terme intégral
+static float borne(float v)
+{
+    if (v > FUSION_BIAS_MAX)
+        return FUSION_BIAS_MAX;
+    if (v < -FUSION_BIAS_MAX)
+        return -FUSION_BIAS_MAX;
+    return v;
+}
+
 // filtre de Mahony avec terme intégral (référence dans fusion.h)
 void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, vec3 mag, float dt)
 {
     float norm_accel = vec_norm(accel);
     float norm_mag = vec_norm(mag);
 
-    // sans accéléro on ne corrige rien mais le biais appris reste valable
     if (norm_accel < 1e-6f) {
         s->q = gyro_integrate(s->q, vec_add(gyro, s->bias), dt);
         return;
@@ -89,21 +100,22 @@ void fusion_update(fusion_state *s, vec3 gyro, vec3 accel, vec3 mag, float dt)
 
     vec3 a_n = vec_scale(accel, 1.0f / norm_accel);
     vec3 haut = vec_rotate(quat_conj(s->q), (vec3){0.0f, 0.0f, -1.0f});
-    vec3 e = vec_cross(a_n, haut);
+    vec3 e = vec_set(0.0f, 0.0f, 0.0f);
+    if (fabsf(norm_accel / FUSION_G - 1.0f) < FUSION_ACCEL_TOL)
+        e = vec_cross(a_n, haut);
 
     if (norm_mag >= 1e-6f) {
         vec3 m_n = vec_scale(mag, 1.0f / norm_mag);
         vec3 h = vec_rotate(s->q, m_n);
-        // on garde la plongée du champ et on ramène l'horizontale vers le nord
         vec3 b = vec_set(sqrtf(h.x * h.x + h.y * h.y), 0.0f, h.z);
         vec3 w = vec_rotate(quat_conj(s->q), b);
         vec3 e_mag = vec_cross(m_n, w);
-        // le magnéto ne corrige que le cap sinon il fait bouger le roulis
         e_mag = vec_scale(haut, vec_dot(e_mag, haut));
         e = vec_add(e, e_mag);
     }
 
     vec3 omega_prime = vec_add(vec_add(gyro, vec_scale(e, FUSION_KP)), s->bias);
     s->bias = vec_add(s->bias, vec_scale(vec_scale(e, FUSION_KI), dt));
+    s->bias = vec_set(borne(s->bias.x), borne(s->bias.y), borne(s->bias.z));
     s->q = gyro_integrate(s->q, omega_prime, dt);
 }

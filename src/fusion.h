@@ -8,15 +8,21 @@
 
 // NED (North, East, Down, x, y, z) repère monde
 
-/*axes des capteurs via I3G4250D et LSM303AGR, manuel UM1570
-supposé: x vers l'USB USER, y à droite vu du dessus USB vers l'avant, z vers le
-dessous de la carte, à vérifier sur la carte*/
+// axes des capteurs via I3G4250D et LSM303AGR, manuel UM1570
 
 /* Mahony, Hamel et Pflimlin (2008), Nonlinear Complementary Filters on the
  * Special Orthogonal Group */
 
 #define FUSION_KP 1.0f
 #define FUSION_KI 0.1f
+
+// gravité en m/s^2, et écart relatif à 1 g au-delà duquel la carte accélère
+#define FUSION_G 9.81f
+#define FUSION_ACCEL_TOL 0.15f
+
+// borne du biais appris en rad/s, environ 3 fois le biais mesuré sur cette
+// carte (0,018 rad/s) pour éviter les pertubations magnétiques
+#define FUSION_BIAS_MAX 0.05f
 
 typedef struct fusion_state_s {
     quat q;
